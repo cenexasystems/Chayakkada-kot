@@ -19,7 +19,11 @@ type ConfirmReq = { title: string; body?: React.ReactNode; ok?: string; danger?:
 export type ActResult<T = unknown> = { ok: true; result: T; pending?: boolean } | { ok: false; error: string };
 /** `optimistic` paints the expected result straight away and lets the server catch up in
     the background; if the server says no, the screen goes back to what the server has. */
-export type ActOpts = { optimistic?: (s: AdminState) => AdminState };
+export type ActOpts = {
+  optimistic?: (s: AdminState) => AdminState;
+  /** Return as soon as the server has said yes; the screen refreshes in the background (so a bill can print at once). */
+  background?: boolean;
+};
 
 /** One open tab, found by the customer's mobile. */
 export type FloorTab = {
@@ -240,7 +244,10 @@ export function AdminProvider({ initial, role, children }: { initial: AdminState
           return { ok: false, error: d.error ?? "error" };
         }
         ok = true;
-        if (!fast) await poll();
+        if (!fast) {
+          if (opts.background) void poll();
+          else await poll();
+        }
         if (d.result && typeof d.result === "object" && (d.result as { pendingApproval?: boolean }).pendingApproval) {
           toast({ kind: "info", title: "Sent to the admin for approval", body: "It takes effect once the admin approves it." });
           return { ok: true, result: d.result as T, pending: true };
@@ -368,6 +375,10 @@ export function AdminProvider({ initial, role, children }: { initial: AdminState
   }, []);
 
   /* ---------- print ---------- */
+  // load the invoice logos ahead of time, so the first print doesn't wait on them
+  useEffect(() => {
+    for (const src of ["/invoice-logo.png", "/invoice-logo-bw.png"]) new Image().src = src;
+  }, []);
   const print = useCallback((node: React.ReactNode) => {
     setPrintNode(node);
     setPrintTick((n) => n + 1);

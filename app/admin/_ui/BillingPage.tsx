@@ -264,7 +264,7 @@ export default function BillingPage({ sessionId }: { sessionId?: string }) {
       cardAmount: splitCard,
       ...(upiUsed ? { upiChannel: via } : {}),
       ...loy.payload,
-    });
+    }, { background: true });
     setBusy(false);
     if (!r.ok) {
       w?.close();
